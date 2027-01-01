@@ -159,7 +159,7 @@ dialog input[type=text]{width:100%}.fb{display:flex;gap:10px;margin-top:14px;pos
   <li><div><b>「曲を追加」を押す</b><p>「ファイルを選択」を選びます。まとめて何曲でも選べます。</p></div></li>
   <li><div><b>一覧の曲を押して再生</b><p>曲はこの端末の中だけに保存され、外には送られません。</p></div></li></ol>
   <button class="try" data-a="demo">ためしの曲を鳴らす</button></div>
- <p class="note">MP3・M4A・AAC・WAV・MP4などに対応。元のファイルは消さずに残しておいてください。ブラウザの履歴やデータを消すと、ここに入れた曲も消えます。</p>
+ <p class="note">MP3・M4A・AAC・WAV・MP4などに対応。元のファイルは消さずに残しておいてください。ブラウザの履歴やデータを消すと、ここに入れた曲も消えます。<br>バージョン4</p>
 </div></section>
 </main>
 <div id="mini" hidden><i></i><button id="mt" data-a="up" aria-label="再生画面へもどる"></button><button class="ib" id="mp" data-a="pp" aria-label="再生"><svg class="i"><use href="#play"/></svg></button><button class="ib" data-a="next" aria-label="次の曲"><svg class="i"><use href="#next"/></svg></button></div>
@@ -280,16 +280,16 @@ async function show(){const t=T.get(S.cur);$('title').textContent=t?t.title:T.si
 function chips(){const s=(b,on)=>b.setAttribute('aria-pressed',on);s($('cS'),S.shuffle);s($('cR'),S.repeat!=='off');$('cR').lastElementChild.textContent={off:'1回だけ',all:'全曲',one:'1曲'}[S.repeat];$('cR').setAttribute('aria-label','くり返し：'+{off:'なし',all:'全曲',one:'1曲'}[S.repeat]);
  s($('cV'),S.rate!==1);$('cV').firstElementChild.textContent=S.rate%1&&S.rate*10%1?S.rate:S.rate.toFixed(1);s($('cZ'),sleep!=null);$('cZ').lastElementChild.textContent=sleep==='end'?'この曲まで':typeof sleep==='number'?'あと'+Math.ceil((sleep-Date.now())/6e4)+'分':'タイマー';
  for(const a of['back','fwd','prev','next'])document.querySelector(`#deck [data-a=${a}]`).disabled=!S.cur}
-function visible(){const l=lists.find(l=>l.id===S.view);let v=l?l.ids.map(i=>T.get(i)).filter(Boolean):[...T.values()];if(S.view==='fav')v=v.filter(t=>t.fav);
+function visible(){const l=lists.find(l=>l.id===S.view);let v=l?l.ids.map(i=>T.get(i)).filter(Boolean):[...T.values()];if(S.view==='fav')v=v.filter(t=>t.fav);if(S.view==='unp')v=v.filter(t=>!t.plays);
  if(!l){const c=(a,b)=>a.localeCompare(b,'ja',{numeric:true});v.sort({new:(a,b)=>b.added-a.added,old:(a,b)=>a.added-b.added,name:(a,b)=>c(a.title,b.title),plays:(a,b)=>(b.plays||0)-(a.plays||0)||c(a.title,b.title),artist:(a,b)=>!a.artist-!b.artist||c(a.artist,b.artist)||c(a.title,b.title)}[S.sort])}
  const k=$('q').value.normalize('NFKC').toLowerCase().trim();return k?v.filter(t=>(t.title+' '+t.artist).normalize('NFKC').toLowerCase().includes(k)):v}
 const sub=t=>`${t.dur>0?fmt(t.dur):'--:--'}　${t.plays||0}回再生${t.artist?'　'+esc(t.artist):''}`;
 function rows(){const v=visible(),l=lists.find(l=>l.id===S.view);$('sort').hidden=!!l;
  $('count').textContent=`${v.length}曲・${fmt(v.reduce((s,t)=>s+Math.max(0,t.dur),0))}・${mb(v.reduce((s,t)=>s+t.size,0))}`;
  $('lact').innerHTML=l?'<button data-a="pick">曲を入れる</button> <button data-a="lmenu">フォルダの設定</button>':'';
- $('rows').innerHTML=v.map(t=>`<li data-id="${esc(t.id)}" class="${t.id===S.cur?'cur':''}"><button class="row" data-a="play"><i class="mt" style="background:${esc(t.col)}"><i></i></i><span><b>${esc(t.title)}</b><small>${sub(t)}</small></span></button><button class="ib fav" data-a="fav" aria-pressed="${!!t.fav}" aria-label="${esc(t.title)}をお気に入りにする"><svg class="i"><use href="#heart"/></svg></button><button class="ib" data-a="menu" aria-label="${esc(t.title)}のメニュー"><svg class="i"><use href="#more"/></svg></button></li>`).join('')||`<li class="none">${$('q').value?'見つかりませんでした':l?'「曲を入れる」で、このフォルダに曲を入れます':S.view==='fav'?'ハートを押した曲がここに並びます':'曲がありません'}</li>`}
-function draw(){if(S.view!=='all'&&S.view!=='fav'&&!lists.some(l=>l.id===S.view))S.view='all';$('full').hidden=!T.size;$('how').hidden=T.size>0;$('sort').value=S.sort;
- $('tabs').innerHTML=[['all','すべて'],['fav','お気に入り'],...lists.map(l=>[l.id,l.name])].map(([i,n])=>`<button data-a="tab" data-v="${esc(i)}" aria-pressed="${i===S.view}">${esc(n)}</button>`).join('')+'<button data-a="newlist">＋ フォルダを作る</button>';rows();show()}
+ $('rows').innerHTML=v.map(t=>`<li data-id="${esc(t.id)}" class="${t.id===S.cur?'cur':''}"><button class="row" data-a="play"><i class="mt" style="background:${esc(t.col)}"><i></i></i><span><b>${esc(t.title)}</b><small>${sub(t)}</small></span></button><button class="ib fav" data-a="fav" aria-pressed="${!!t.fav}" aria-label="${esc(t.title)}をお気に入りにする"><svg class="i"><use href="#heart"/></svg></button><button class="ib" data-a="menu" aria-label="${esc(t.title)}のメニュー"><svg class="i"><use href="#more"/></svg></button></li>`).join('')||`<li class="none">${$('q').value?'見つかりませんでした':l?'「曲を入れる」で、このフォルダに曲を入れます':S.view==='fav'?'ハートを押した曲がここに並びます':S.view==='unp'?'まだ聴いていない曲はありません':'曲がありません'}</li>`}
+function draw(){if(!['all','fav','unp'].includes(S.view)&&!lists.some(l=>l.id===S.view))S.view='all';$('full').hidden=!T.size;$('how').hidden=T.size>0;$('sort').value=S.sort;
+ $('tabs').innerHTML=[['all','すべて'],['fav','お気に入り'],['unp','未再生'],...lists.map(l=>[l.id,l.name])].map(([i,n])=>`<button data-a="tab" data-v="${esc(i)}" aria-pressed="${i===S.view}">${esc(n)}</button>`).join('')+'<button data-a="newlist">＋ フォルダを作る</button>';rows();show()}
 let vis=true;const bar=()=>{$('mini').hidden=vis||!S.cur};
 const io=new IntersectionObserver(e=>{vis=e[0].isIntersecting;bar()});io.observe($('pp'));
 
@@ -335,7 +335,11 @@ if('mediaSession'in navigator)for(const[k,f]of[['play',start],['pause',()=>au.pa
 $('hub').innerHTML=[120,280].map(x=>`<circle cx="${x}" cy="122" r="26" fill="#fffaf0"/><g class="reel"><circle cx="${x}" cy="122" r="19" fill="#26211c"/>${[0,60,120,180,240,300].map(a=>`<rect x="${x-3}" y="103" width="6" height="9" fill="#fffaf0" transform="rotate(${a} ${x} 122)"/>`).join('')}</g>`).join('');
 (async()=>{await open();try{for(const t of await all('tracks'))T.set(t.id,t);lists=await get('kv','lists')||[];S={...S,...await get('kv','state')}}catch{db=null}$('warn').hidden=!!db;
  S.order=S.order.filter(i=>T.has(i));S.base=S.base.filter(i=>T.has(i));const c=T.has(S.cur)?S.cur:null,p=S.pos;S.cur=c;draw();if(c)load(c,false,p)})();
-if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+// 新しい版が出たら自動で切りかえる。曲を流している間は待って、止めたときに切りかえる
+if('serviceWorker'in navigator&&location.protocol!=='file:'){const sw=navigator.serviceWorker;let had=!!sw.controller,fresh=false;
+ const renew=()=>{if(fresh&&au.paused&&!busy&&!sheet.open&&!commit){fresh=false;save();setTimeout(()=>location.reload(),300)}};
+ sw.addEventListener('controllerchange',()=>{if(had){fresh=true;renew()}had=true});au.addEventListener('pause',()=>setTimeout(renew,1500));
+ sw.register('sw.js',{updateViaCache:'none'}).then(r=>document.addEventListener('visibilitychange',()=>{if(!document.hidden){r.update().catch(()=>{});renew()}})).catch(()=>{})}
 }
 </script>
 </body>
