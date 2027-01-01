@@ -150,7 +150,7 @@ dialog input[type=text]{width:100%}.fb{display:flex;gap:10px;margin-top:14px;pos
  <p id="warn" hidden>この画面では曲を保存できません。閉じると曲が消えるので、次に開いたときにもう一度追加してください。</p>
  <div id="full" hidden>
   <div class="tabs" id="tabs"></div>
-  <div class="bar"><input id="q" type="search" placeholder="曲名・歌手でさがす" aria-label="曲をさがす"><select id="sort" aria-label="並べかえ"><option value="new">新しい順</option><option value="old">追加した順</option><option value="name">曲名順</option><option value="artist">歌手順</option></select></div>
+  <div class="bar"><input id="q" type="search" placeholder="曲名・歌手でさがす" aria-label="曲をさがす"><select id="sort" aria-label="並べかえ"><option value="new">新しい順</option><option value="old">追加した順</option><option value="name">曲名順</option><option value="artist">歌手順</option><option value="plays">よく聴く順</option></select></div>
   <div class="sum"><span id="count"></span><span id="lact"></span></div>
   <ul id="rows"></ul>
  </div>
@@ -217,7 +217,7 @@ async function addFiles(files){files=[...files];if(!files.length)return;if(busy)
   if(!/^(audio|video)\//.test(type||'')){bad.push(name);continue}
   if([...T.values()].some(t=>t.file===name&&t.size===f.size)){dup++;continue}
   try{const buf=await f.arrayBuffer(),d=await length(new Blob([buf],{type}));if(d<0){bad.push(name);continue}
-   const g=tags(buf,ext),m={id:uid(),file:name,title:g.title||name.replace(/\.[a-z0-9]+$/i,''),artist:g.artist||'',dur:d,size:f.size,added:Date.now()+i,fav:false,col:COL[T.size%COL.length]};
+   const g=tags(buf,ext),m={id:uid(),file:name,title:g.title||name.replace(/\.[a-z0-9]+$/i,''),artist:g.artist||'',dur:d,size:f.size,added:Date.now()+i,fav:false,plays:0,col:COL[T.size%COL.length]};
    await putSong(m,{buf,type},g.art);T.set(m.id,m);made.push(m.id);ok++}
   catch(e){if(/quota/i.test(e&&e.name)){full=true;break}bad.push(name)}}
  busy=false;const l=lists.find(l=>l.id===S.view);if(l&&made.length){l.ids.push(...made);saveLists()}
@@ -241,7 +241,7 @@ const shuffleOrder=(ids,first)=>{const r=ids.filter(x=>x!==first);for(let i=r.le
 const step=(d,wrap)=>{const o=S.order;if(!o.length)return null;const i=o.indexOf(S.cur)+d;return i>=0&&i<o.length?o[i]:wrap?o[(i+o.length)%o.length]:null};
 function playFrom(id,base){S.base=[...base];S.order=S.shuffle?shuffleOrder(base,id):[...base];load(id,true)}
 function start(){au.play().catch(e=>{if(e.name==='NotAllowedError')toast('もう一度、再生ボタンを押してください')})}
-function setSrc(u,id,go,pos){const old=url;url=u;S.cur=id;S.pos=pos||0;au.src=u;au.defaultPlaybackRate=au.playbackRate=S.rate;au.preservesPitch=true;
+function setSrc(u,id,go,pos){const old=url;url=u;S.cur=id;S.pos=pos||0;heard=0;last=pos||0;counted=false;au.src=u;au.defaultPlaybackRate=au.playbackRate=S.rate;au.preservesPitch=true;
  if(pos)au.addEventListener('loadedmetadata',()=>{au.currentTime=pos},{once:true});if(go)start();if(old&&old!==u)URL.revokeObjectURL(old);show();ready();save()}
 async function load(id,go,pos){const n=++want;if(!T.has(id))return;if(pre&&pre.id===id){const u=pre.u;pre=null;return setSrc(u,id,go,pos)}
  if(go)unlock();try{const u=await src(id);if(n!==want)return URL.revokeObjectURL(u);setSrc(u,id,go,pos)}catch(e){if(n===want)toast(e.message||'読みこめませんでした')}}
@@ -256,7 +256,12 @@ au.onended=()=>{if(!real())return;if(sleep==='end'){sleep=null;au.currentTime=0;
 au.onplay=au.onpause=()=>{icons();if(real())save()};
 au.onerror=()=>{if(real())toast('この曲は再生できない形式です')};
 au.onloadedmetadata=()=>{if(!real())return;const t=T.get(S.cur);if(t&&isFinite(au.duration)&&Math.abs(t.dur-au.duration)>.5){t.dur=au.duration;put('tracks',t.id,t).catch(()=>{});rows()}tick()};
-au.ontimeupdate=()=>{if(!real())return;if(typeof sleep==='number'&&Date.now()>=sleep){sleep=null;au.pause();chips();toast('おやすみタイマーで止めました')}tick();if(Date.now()-lastSave>5000)save()};
+/* 再生回数：30秒（1分より短い曲は半分）聴いたら1回。早送りした分は数えない */
+let heard=0,last=0,counted=false;
+function count(){const c=au.currentTime,d=c-last;if(d<0&&c<1.5){heard=0;counted=false}else if(d>0&&d<5&&!au.seeking)heard+=d;last=c;
+ if(counted||!isFinite(au.duration)||heard<Math.min(30,au.duration/2))return;counted=true;const t=T.get(S.cur);if(!t)return;t.plays=(t.plays||0)+1;put('tracks',t.id,t).catch(()=>{});
+ $('artist').textContent=`${t.artist||'歌手名なし'}　${t.plays}回再生`;document.querySelectorAll('#rows li.cur small').forEach(e=>e.innerHTML=sub(t))}
+au.ontimeupdate=()=>{if(!real())return;count();if(typeof sleep==='number'&&Date.now()>=sleep){sleep=null;au.pause();chips();toast('おやすみタイマーで止めました')}tick();if(Date.now()-lastSave>5000)save()};
 
 /* ---- 画面 ---- */
 const use=(el,n)=>el.querySelector('use').setAttribute('href','#'+n);
@@ -267,7 +272,7 @@ function tick(){const t=T.get(S.cur),d=real()&&isFinite(au.duration)?au.duration
  if(typeof sleep==='number')$('cZ').lastElementChild.textContent='あと'+Math.ceil((sleep-Date.now())/6e4)+'分';
  if(d&&real()&&navigator.mediaSession?.setPositionState)try{navigator.mediaSession.setPositionState({duration:d,position:Math.min(c,d),playbackRate:S.rate})}catch{}}
 const cut=(s,w)=>{let n=0,o='';for(const c of s){n+=c.charCodeAt(0)<256?.56:1;if(n>w)return o+'…';o+=c}return o};
-async function show(){const t=T.get(S.cur);$('title').textContent=t?t.title:T.size?'曲をえらんでください':'まだ曲が入っていません';$('artist').textContent=t?t.artist||'歌手名なし':T.size?'一覧の曲を押すと再生します':'「曲を追加」から音声ファイルを選びます';
+async function show(){const t=T.get(S.cur);$('title').textContent=t?t.title:T.size?'曲をえらんでください':'まだ曲が入っていません';$('artist').textContent=t?`${t.artist||'歌手名なし'}　${t.plays||0}回再生`:T.size?'一覧の曲を押すと再生します':'「曲を追加」から音声ファイルを選びます';
  $('lt').textContent=t?cut(t.title,14.2):'';$('lc').setAttribute('fill',t?t.col:COL[0]);$('mt').textContent=t?t.title:'';$('seek').disabled=$('nfav').disabled=!t;$('nfav').setAttribute('aria-pressed',!!t?.fav);
  document.querySelectorAll('#rows li').forEach(l=>l.classList.toggle('cur',l.dataset.id===S.cur));bar();chips();tick();icons();
  const id=S.cur,a=id&&await get('art',id).catch(()=>null);if(id!==S.cur)return;if(artUrl)URL.revokeObjectURL(artUrl);artUrl=a?URL.createObjectURL(new Blob([a.buf],{type:a.type})):null;if(artUrl)$('art').setAttribute('href',artUrl);else $('art').removeAttribute('href');
@@ -276,12 +281,13 @@ function chips(){const s=(b,on)=>b.setAttribute('aria-pressed',on);s($('cS'),S.s
  s($('cV'),S.rate!==1);$('cV').firstElementChild.textContent=S.rate%1&&S.rate*10%1?S.rate:S.rate.toFixed(1);s($('cZ'),sleep!=null);$('cZ').lastElementChild.textContent=sleep==='end'?'この曲まで':typeof sleep==='number'?'あと'+Math.ceil((sleep-Date.now())/6e4)+'分':'タイマー';
  for(const a of['back','fwd','prev','next'])document.querySelector(`#deck [data-a=${a}]`).disabled=!S.cur}
 function visible(){const l=lists.find(l=>l.id===S.view);let v=l?l.ids.map(i=>T.get(i)).filter(Boolean):[...T.values()];if(S.view==='fav')v=v.filter(t=>t.fav);
- if(!l){const c=(a,b)=>a.localeCompare(b,'ja',{numeric:true});v.sort({new:(a,b)=>b.added-a.added,old:(a,b)=>a.added-b.added,name:(a,b)=>c(a.title,b.title),artist:(a,b)=>!a.artist-!b.artist||c(a.artist,b.artist)||c(a.title,b.title)}[S.sort])}
+ if(!l){const c=(a,b)=>a.localeCompare(b,'ja',{numeric:true});v.sort({new:(a,b)=>b.added-a.added,old:(a,b)=>a.added-b.added,name:(a,b)=>c(a.title,b.title),plays:(a,b)=>(b.plays||0)-(a.plays||0)||c(a.title,b.title),artist:(a,b)=>!a.artist-!b.artist||c(a.artist,b.artist)||c(a.title,b.title)}[S.sort])}
  const k=$('q').value.normalize('NFKC').toLowerCase().trim();return k?v.filter(t=>(t.title+' '+t.artist).normalize('NFKC').toLowerCase().includes(k)):v}
+const sub=t=>`${t.dur>0?fmt(t.dur):'--:--'}　${t.plays||0}回再生${t.artist?'　'+esc(t.artist):''}`;
 function rows(){const v=visible(),l=lists.find(l=>l.id===S.view);$('sort').hidden=!!l;
  $('count').textContent=`${v.length}曲・${fmt(v.reduce((s,t)=>s+Math.max(0,t.dur),0))}・${mb(v.reduce((s,t)=>s+t.size,0))}`;
  $('lact').innerHTML=l?'<button data-a="pick">曲を入れる</button> <button data-a="lmenu">フォルダの設定</button>':'';
- $('rows').innerHTML=v.map(t=>`<li data-id="${esc(t.id)}" class="${t.id===S.cur?'cur':''}"><button class="row" data-a="play"><i class="mt" style="background:${esc(t.col)}"><i></i></i><span><b>${esc(t.title)}</b><small>${t.dur>0?fmt(t.dur):'--:--'}${t.artist?'　'+esc(t.artist):''}</small></span></button><button class="ib fav" data-a="fav" aria-pressed="${!!t.fav}" aria-label="${esc(t.title)}をお気に入りにする"><svg class="i"><use href="#heart"/></svg></button><button class="ib" data-a="menu" aria-label="${esc(t.title)}のメニュー"><svg class="i"><use href="#more"/></svg></button></li>`).join('')||`<li class="none">${$('q').value?'見つかりませんでした':l?'「曲を入れる」で、このフォルダに曲を入れます':S.view==='fav'?'ハートを押した曲がここに並びます':'曲がありません'}</li>`}
+ $('rows').innerHTML=v.map(t=>`<li data-id="${esc(t.id)}" class="${t.id===S.cur?'cur':''}"><button class="row" data-a="play"><i class="mt" style="background:${esc(t.col)}"><i></i></i><span><b>${esc(t.title)}</b><small>${sub(t)}</small></span></button><button class="ib fav" data-a="fav" aria-pressed="${!!t.fav}" aria-label="${esc(t.title)}をお気に入りにする"><svg class="i"><use href="#heart"/></svg></button><button class="ib" data-a="menu" aria-label="${esc(t.title)}のメニュー"><svg class="i"><use href="#more"/></svg></button></li>`).join('')||`<li class="none">${$('q').value?'見つかりませんでした':l?'「曲を入れる」で、このフォルダに曲を入れます':S.view==='fav'?'ハートを押した曲がここに並びます':'曲がありません'}</li>`}
 function draw(){if(S.view!=='all'&&S.view!=='fav'&&!lists.some(l=>l.id===S.view))S.view='all';$('full').hidden=!T.size;$('how').hidden=T.size>0;$('sort').value=S.sort;
  $('tabs').innerHTML=[['all','すべて'],['fav','お気に入り'],...lists.map(l=>[l.id,l.name])].map(([i,n])=>`<button data-a="tab" data-v="${esc(i)}" aria-pressed="${i===S.view}">${esc(n)}</button>`).join('')+'<button data-a="newlist">＋ フォルダを作る</button>';rows();show()}
 let vis=true;const bar=()=>{$('mini').hidden=vis||!S.cur};
