@@ -143,7 +143,7 @@ dialog>div{padding:18px 16px 24px}dialog h2{font-size:18px;line-height:1.4;margi
 dialog .o{display:flex;align-items:center;width:100%;min-height:50px;text-align:left;border-top:1px solid var(--line);gap:12px;overflow-wrap:anywhere}
 dialog .o.sel{color:var(--red);font-weight:700}dialog .o.sel::after{content:"✓";margin-left:auto}dialog .del{color:var(--red)}
 dialog label.o{padding:8px 0;cursor:pointer}dialog label input{width:24px;height:24px;accent-color:var(--btn);flex:none}
-dialog input[type=text],dialog select{width:100%}dialog select{height:44px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:0 8px;font-size:16px}.fl{display:block;font-size:14px;color:var(--sub);margin-top:10px}.fl input,.fl select{display:block;margin-top:4px;color:var(--ink)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.xn{font-weight:700;overflow-wrap:anywhere;margin-bottom:6px}.xs{font-size:15px;color:var(--sub);margin-top:4px}.al{font-weight:700;margin:16px 0 8px}#ap span{flex:1}#ap b{display:block;line-height:1.4}#ap small{display:block;color:var(--sub);font-size:13px;line-height:1.4}#ap em{font-style:normal;color:var(--red);font-weight:700}.fb{display:flex;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:8px 0}.fb button{flex:1;border-radius:24px;min-height:48px;font-weight:700;border:2px solid var(--line)}.fb .go{background:var(--btn);border-color:var(--btn);color:#fff}
+dialog input[type=text],dialog select{width:100%}dialog select{height:44px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:0 8px;font-size:16px}.fl{display:block;font-size:14px;color:var(--sub);margin-top:10px}.fl input,.fl select{display:block;margin-top:4px;color:var(--ink)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.xn{font-weight:700;overflow-wrap:anywhere;margin-bottom:6px}.xs{font-size:15px;color:var(--sub);margin-top:4px}.xl li{font-size:15px;padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.xl{margin-top:12px}dialog .sl{color:var(--red);font-weight:700}.al{font-weight:700;margin:16px 0 8px}#ap span,#xp span{flex:1}#xp b,#ap b{display:block;line-height:1.4}#xp small,#ap small{display:block;color:var(--sub);font-size:13px;line-height:1.4}#ap em{font-style:normal;color:var(--red);font-weight:700}.fb{display:flex;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:8px 0}.fb button{flex:1;border-radius:24px;min-height:48px;font-weight:700;border:2px solid var(--line)}.fb .go{background:var(--btn);border-color:var(--btn);color:#fff}
 @media(min-width:900px){#lib{padding:28px 32px 60px}dialog{margin:auto;border-radius:20px}#toast{bottom:20px}}
 </style>
 <section id="lib" aria-label="曲の一覧"><div class="in">
@@ -159,7 +159,7 @@ dialog input[type=text],dialog select{width:100%}dialog select{height:44px;borde
   <li><div><b>「曲を追加」を押す</b><p>「ファイルを選択」を選びます。まとめて何曲でも選べます。</p></div></li>
   <li><div><b>一覧の曲を押して再生</b><p>曲はこの端末の中だけに保存され、外には送られません。</p></div></li></ol>
   <button class="try" data-a="demo">ためしの曲を鳴らす</button></div>
- <p class="note">MP3・M4A・AAC・WAV・MP4などに対応。元のファイルは消さずに残しておいてください。ブラウザの履歴やデータを消すと、ここに入れた曲も消えます。<br>バージョン6</p>
+ <p class="note">MP3・M4A・AAC・WAV・MP4などに対応。元のファイルは消さずに残しておいてください。ブラウザの履歴やデータを消すと、ここに入れた曲も消えます。<br>バージョン7</p>
 </div></section>
 </main>
 <div id="mini" hidden><i></i><button id="mt" data-a="up" aria-label="再生画面へもどる"></button><button class="ib" id="mp" data-a="pp" aria-label="再生"><svg class="i"><use href="#play"/></svg></button><button class="ib" data-a="next" aria-label="次の曲"><svg class="i"><use href="#next"/></svg></button></div>
@@ -286,7 +286,7 @@ function visible(){const l=lists.find(l=>l.id===S.view);let v=l?l.ids.map(i=>T.g
 const sub=t=>`${t.dur>0?fmt(t.dur):'--:--'}　${t.plays||0}回再生${t.artist?'　'+esc(t.artist):''}`;
 function rows(){const v=visible(),l=lists.find(l=>l.id===S.view);$('sort').hidden=!!l;
  $('count').textContent=`${v.length}曲・${fmt(v.reduce((s,t)=>s+Math.max(0,t.dur),0))}・${mb(v.reduce((s,t)=>s+t.size,0))}`;
- $('lact').innerHTML=l?'<button data-a="pick">曲を入れる</button> <button data-a="lmenu">フォルダの設定</button>':v.length?'<button data-a="align">名前をそろえる</button>':'';
+ $('lact').innerHTML=l?'<button data-a="pick">曲を入れる</button> <button data-a="lmenu">フォルダの設定</button>':v.length?'<button data-a="many">まとめて操作</button>':'';
  $('rows').innerHTML=v.map(t=>`<li data-id="${esc(t.id)}" class="${t.id===S.cur?'cur':''}"><button class="row" data-a="play"><i class="mt" style="background:${esc(t.col)}"><i></i></i><span><b>${esc(t.title)}</b><small>${sub(t)}</small></span></button><button class="ib fav" data-a="fav" aria-pressed="${!!t.fav}" aria-label="${esc(t.title)}をお気に入りにする"><svg class="i"><use href="#heart"/></svg></button><button class="ib" data-a="menu" aria-label="${esc(t.title)}のメニュー"><svg class="i"><use href="#more"/></svg></button></li>`).join('')||`<li class="none">${$('q').value?'見つかりませんでした':l?'「曲を入れる」で、このフォルダに曲を入れます':S.view==='fav'?'ハートを押した曲がここに並びます':S.view==='unp'?'まだ聴いていない曲はありません':'曲がありません'}</li>`}
 function draw(){if(!['all','fav','unp'].includes(S.view)&&!lists.some(l=>l.id===S.view))S.view='all';$('full').hidden=!T.size;$('how').hidden=T.size>0;$('sort').value=S.sort;
  $('tabs').innerHTML=[['all','すべて'],['fav','お気に入り'],['unp','未再生'],...lists.map(l=>[l.id,l.name])].map(([i,n])=>`<button data-a="tab" data-v="${esc(i)}" aria-pressed="${i===S.view}">${esc(n)}</button>`).join('')+'<button data-a="newlist">＋ フォルダを作る</button>';rows();show()}
@@ -315,12 +315,30 @@ function remove(id){const t=T.get(id);if(S.cur===id){au.pause();const n=step(1,t
  toast('削除しました',()=>{T.set(id,t);draw()});commit=()=>{Promise.resolve(wipe(id)).catch(()=>{});lists.forEach(l=>l.ids=l.ids.filter(x=>x!==id));saveLists();save()}}
 
 /* ---- 曲をファイルとして書き出す（iPhoneの共有画面を使う。アプリの中の曲は残る） ---- */
-async function out(t){const ext=(t.file.match(/\.([a-z0-9]+)$/i)||[,'wav'])[1].toLowerCase(),name=(t.title.replace(/[\\\/:*?"<>|\x00-\x1f]/g,'-').replace(/^\.+/,'').trim().slice(0,100)||'曲')+'.'+ext;let f=null;
+const fname=(t,n)=>(t.title.replace(/[\\\/:*?"<>|\x00-\x1f]/g,'-').replace(/^\.+/,'').trim().slice(0,100)||'曲')+(n>1?`（${n}）`:'')+'.'+(t.file.match(/\.([a-z0-9]+)$/i)||[,'wav'])[1].toLowerCase();
+async function out(t){const name=fname(t);let f=null;
  ask(`<h2 tabindex="-1" autofocus style="outline:0">ファイルに保存・共有する</h2><p class="xn">${esc(name)}</p><p class="xs">${mb(t.size)}　アプリの中の曲はそのまま残ります。</p><p class="xs">次に出る画面で「“ファイル”に保存」を選ぶと、保存するフォルダを決められます。</p><div class="fb"><button data-k="x">やめる</button><button class="go" data-k="ok" id="xg" disabled>準備しています…</button></div>`,{ok(){if(!f)return false;
-  const dl=()=>{const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4)};
-  let can=false;try{can=!!navigator.canShare?.({files:[f]})}catch{}if(!can){dl();return}
+  if(!canShare([f])){dlFile(f);return}
   navigator.share({files:[f]}).then(()=>toast('書き出しました')).catch(e=>{if(e.name!=='AbortError')toast('書き出せませんでした。ホーム画面のアプリから試してください')})}});
  const g=$('xg');try{const a=await get('audio',t.id);if(!a)throw 0;f=new File([a.buf],name,{type:a.type});if(g.isConnected){g.disabled=false;g.textContent='保存先をえらぶ'}}catch{if(g.isConnected)g.textContent='読みこめません'}}
+
+/* 何曲もまとめて書き出す。大きい曲は端末に負担がかかるので、約400MBずつに分けて渡す */
+const canShare=fs=>{try{return!!navigator.canShare?.({files:fs})}catch{return false}};
+const dlFile=f=>{const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4)};
+let LIM=4e8;
+function bulk(){const v=visible();ask(`<h2 tabindex="-1" autofocus style="outline:0">まとめて保存する曲をえらぶ</h2><button class="o sl" id="xa" type="button"></button><div id="xp">${v.map(t=>`<label class="o"><input type="checkbox" value="${esc(t.id)}"><span><b>${esc(t.title)}</b><small>${fmt(t.dur)}　${mb(t.size)}</small></span></label>`).join('')}</div><div class="fb"><button data-k="x">やめる</button><button class="go" data-k="ok" id="xo"></button></div>`,{ok(){const s=sel();if(s.length)outMany(s);return false}});
+ const box=[...sheet.querySelectorAll('#xp input')],sel=()=>box.filter(b=>b.checked).map(b=>T.get(b.value)),up=()=>{const s=sel();$('xo').disabled=!s.length;$('xo').textContent=s.length?`${s.length}曲を保存（${mb(s.reduce((n,t)=>n+t.size,0))}）`:'曲をえらんでください';$('xa').textContent=s.length===box.length?'全部はずす':'全部えらぶ'};
+ $('xa').onclick=()=>{const on=sel().length<box.length;box.forEach(b=>b.checked=on);up()};$('xp').onchange=up;up()}
+function outMany(ts){const seen=new Map,q=ts.map(t=>{const k=fname(t).toLowerCase(),n=(seen.get(k)||0)+1;seen.set(k,n);return{t,name:fname(t,n)}});let i=0,part=[],fs=null,run=0;
+ ask(`<h2 tabindex="-1" autofocus style="outline:0">ファイルに保存する</h2><p class="xn" id="xh"></p><p class="xs" id="xs"></p><ul class="xl" id="xl"></ul><div class="fb"><button data-k="x">やめる</button><button class="go" data-k="ok" id="xg" disabled></button></div>`,{ok(){if(!fs)return false;
+  const done=()=>{i+=part.length;if(i<q.length)prep();else{sheet.close();toast(`${q.length}曲を書き出しました`)}};
+  if(!canShare(fs)){if(navigator.share&&part.length>1){LIM=Math.max(1,part.reduce((n,p)=>n+p.t.size,0)/2);prep()}else{fs.forEach((f,n)=>setTimeout(()=>dlFile(f),n*500));done()}return false}
+  const g=$('xg');g.disabled=true;navigator.share({files:fs}).then(done).catch(e=>{if(!g.isConnected)return;if(e.name==='AbortError'){g.disabled=false;return}
+   if(part.length>1){LIM=Math.max(1,part.reduce((n,p)=>n+p.t.size,0)/2);toast('一度に渡す曲を減らして、もう一度用意します');prep()}else{g.disabled=false;toast('書き出せませんでした。ホーム画面のアプリから試してください')}});return false}});
+ async function prep(){const r=++run;fs=null;part=[];let n=0;for(let j=i;j<q.length&&part.length<20;j++){if(part.length&&n+q[j].t.size>LIM)break;part.push(q[j]);n+=q[j].t.size}
+  const g=$('xg'),rest=q.length-i-part.length;g.disabled=true;g.textContent='準備しています…';$('xh').textContent=`${i+1}${part.length>1?'〜'+(i+part.length):''}曲目 ／ 全${q.length}曲`;$('xs').textContent=rest?`曲が大きいので、何回かに分けて保存します。このあと残り${rest}曲が続きます。`:'次に出る画面で「“ファイル”に保存」をえらびます。';$('xl').innerHTML=part.map(p=>`<li>${esc(p.name)}</li>`).join('');
+  try{const o=[];for(const p of part){const a=await get('audio',p.t.id);if(r!==run||!g.isConnected)return;if(!a)throw 0;o.push(new File([a.buf],p.name,{type:a.type}))}fs=o;g.disabled=false;g.textContent=`${part.length}曲の保存先をえらぶ`}catch{if(g.isConnected)g.textContent='読みこめません'}}
+ prep()}
 
 /* ---- 名前をそろえる：曲名から日付を読み取り、「番組名 日付」の同じ形にする ---- */
 const half=s=>s.replace(/[０-９．／－＿]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
@@ -345,8 +363,8 @@ function align(){const L=visible().map(t=>{const own=findDate(t.title),x=own||fi
 /* ---- ボタン ---- */
 const act={add(){$('file').click()},demo(){unlock();demo()},pp:toggle,next(){next(false)},prev,back(){seek(au.currentTime-10)},fwd(){seek(au.currentTime+10)},up(){$('deck').scrollIntoView({behavior:'smooth'})},
  nfav(){fav(S.cur)},fav(e,id){fav(id)},play(e,id){if(id===S.cur&&url)return toggle();playFrom(id,visible().map(t=>t.id))},menu(e,id){menu(id)},
- tab(b){S.view=b.dataset.v;save();draw();document.querySelector('#tabs [aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})},newlist(){newList()},align,pick(){pick(lists.find(l=>l.id===S.view))},
- lmenu(){const l=lists.find(l=>l.id===S.view);ask(`<h2>${esc(l.name)}</h2><button class="o" data-k="al">中の曲の名前をそろえる</button><button class="o" data-k="nm">フォルダの名前を変える</button><button class="o del" data-k="de">フォルダを削除する（曲は残ります）</button>`,{al(){align();return false},nm(){askName('フォルダの名前',l.name,n=>{l.name=n;saveLists();draw()});return false},de(){const i=lists.indexOf(l);lists.splice(i,1);S.view='all';saveLists();draw();toast('フォルダを削除しました',()=>{lists.splice(i,0,l);S.view=l.id;saveLists();draw()})}})},
+ tab(b){S.view=b.dataset.v;save();draw();document.querySelector('#tabs [aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})},newlist(){newList()},many(){ask(`<h2>まとめて操作</h2><button class="o" data-k="al">名前をそろえる</button><button class="o" data-k="ex">ファイルにまとめて保存する</button>`,{al(){align();return false},ex(){bulk();return false}})},pick(){pick(lists.find(l=>l.id===S.view))},
+ lmenu(){const l=lists.find(l=>l.id===S.view);ask(`<h2>${esc(l.name)}</h2><button class="o" data-k="al">中の曲の名前をそろえる</button><button class="o" data-k="ex">中の曲をファイルにまとめて保存する</button><button class="o" data-k="nm">フォルダの名前を変える</button><button class="o del" data-k="de">フォルダを削除する（曲は残ります）</button>`,{al(){align();return false},ex(){bulk();return false},nm(){askName('フォルダの名前',l.name,n=>{l.name=n;saveLists();draw()});return false},de(){const i=lists.indexOf(l);lists.splice(i,1);S.view='all';saveLists();draw();toast('フォルダを削除しました',()=>{lists.splice(i,0,l);S.view=l.id;saveLists();draw()})}})},
  shuffle(){S.shuffle=!S.shuffle;S.order=S.shuffle?shuffleOrder(S.base.filter(i=>T.has(i)),S.cur):S.base.filter(i=>T.has(i));chips();ready();save();toast(S.shuffle?'シャッフルします':'順番どおりに再生します')},
  repeat(){S.repeat={all:'one',one:'off',off:'all'}[S.repeat];chips();ready();save();toast({all:'全曲をくり返します',one:'この1曲をくり返します',off:'最後の曲で止まります'}[S.repeat])},
  rate(){ask(`<h2>再生の速さ</h2>${opts([[.5,'0.5倍'],[.75,'0.75倍'],[.9,'0.9倍'],[1,'1倍（ふつう）'],[1.1,'1.1倍'],[1.25,'1.25倍'],[1.5,'1.5倍'],[2,'2倍']],S.rate)}`,{set(v){S.rate=+v;au.defaultPlaybackRate=au.playbackRate=S.rate;chips();save()}})},
