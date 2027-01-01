@@ -70,5 +70,30 @@ async function encode(buf,m,{kbps,ch},step,stopped){const u=new Uint8Array(buf),
   out.push(await ask({type:'end'}))}finally{w.terminate()}
  if(Math.abs(made/R-m.sec)>Math.max(1,m.sec*.01))throw Error('length');return cat(out).buffer}
 const cat32=(a,b)=>{const o=new Float32Array(a.length+b.length);o.set(a);o.set(b,a.length);return o};
-return{read,canEncode,m4a:(buf,m)=>m4a(new Uint8Array(buf),m),encode};
+
+/* ---- 話し声をさがす ---- */
+const FR=512/16000;
+async function hear(u,m,a,b,w){ // a〜b秒の「話し声らしさ」を 0.032秒ごとに返す
+ const fd=m.fd||m.sec/m.off.length,N=m.off.length,i=Math.max(0,Math.floor((a-1.6)/fd)),j=Math.min(N,Math.ceil((b+.3)/fd)),part=piece(u,m,i,j),Ctx=self.OfflineAudioContext||self.webkitOfflineAudioContext;let R=16000,ctx;try{ctx=new Ctx(1,1,R)}catch{R=48000;ctx=new Ctx(1,1,R)}
+ const d=await new Promise((ok,ng)=>{const q=ctx.decodeAudioData(part,ok,ng);q&&q.then&&q.then(ok,ng)}),k=R/16000,n=Math.floor(d.length/k),x=new Float32Array(n),C=d.numberOfChannels;for(let c=0;c<C;c++){const y=d.getChannelData(c);for(let q=0;q<n;q++){let v=0;for(let z=0;z<k;z++)v+=y[q*k+z];x[q]+=v/k/C}}
+ const r=await new Promise((ok,ng)=>{w.onmessage=e=>e.data.error?ng(Error(e.data.error)):ok(e.data.u);w.onerror=()=>ng(Error('worker'));w.postMessage(x,[x.buffer])}),s=Math.round((a-i*fd)/FR),want=Math.round((b-a)/FR),o=new Float32Array(want);o.set(r.subarray(s,Math.min(r.length,s+want)));return o}
+// 前後5秒に1.5秒以上の声がある所だけを「話している」とみなす（BGMの中の一瞬のまちがいを除く）
+function talk(p){const n=p.length,c=new Float32Array(n+1),W=Math.round(5/FR);for(let i=0;i<n;i++)c[i+1]=c[i]+(p[i]>.5?FR:0);const o=[];for(let i=0;i<n;i++)if(p[i]>.5&&c[Math.min(n,i+W)]-c[Math.max(0,i-W)]>=1.5)o.push(i);return o}
+async function findEnd(buf,m,step,stopped){const u=new Uint8Array(buf),w=new Worker('vad-worker.js'),E=m.sec,S=30;let P=new Float32Array(0),b=E;try{
+ while(b>0&&E-b<1200){if(stopped())throw Error('stop');const a=Math.max(0,b-S),q=await hear(u,m,a,b,w);P=cat32(q,P);b=a;const t=talk(P);step(Math.min(.95,(E-b)/300));
+  if(t.length&&(t[t.length-1]*FR>6||b===0)){const last=b+t[t.length-1]*FR+1;return E-last>=10?[last,E]:null}}
+ return null}finally{w.terminate()}}
+async function findAll(buf,m,step,stopped,min=15){const u=new Uint8Array(buf),w=new Worker('vad-worker.js'),E=m.sec,S=40;let P=[];try{for(let a=0;a<E;a+=S){if(stopped())throw Error('stop');const q=await hear(u,m,a,Math.min(E,a+S),w);P.push(q);step(Math.min(1,(a+S)/E))}
+ const n=P.reduce((x,y)=>x+y.length,0),all=new Float32Array(n);let k=0;for(const q of P){all.set(q,k);k+=q.length}const t=talk(all).map(i=>i*FR),r=[];if(!t.length)return r;if(t[0]-.6>=min)r.push([0,t[0]-.6]);for(let i=1;i<t.length;i++)if(t[i]-t[i-1]>=min+1.6)r.push([t[i-1]+1,t[i]-.6]);const l=t[t.length-1]+1;if(E-l>=10)r.push([l,E]);return r}finally{w.terminate()}}
+
+/* ---- いらない部分を切り取る（音は作り直さないので、音質は変わらない） ---- */
+function trim(buf,m,cuts){const u=new Uint8Array(buf),N=m.off.length,keep=[];let t=0;const fd=m.fd||0;for(let i=0;i<N;i++){const d=m.kind==='mp4'?m.dur[i]/m.scale:fd,c=t+d/2;if(!cuts.some(([a,b])=>c>=a&&c<b))keep.push(i);t+=d}
+ if(keep.length<20)throw Error('empty');const off=keep.map(i=>m.off[i]),size=keep.map(i=>m.size[i]);if(m.kind==='mp4')return{buf:m4a(u,{...m,off,size,dur:keep.map(i=>m.dur[i])}),type:'audio/mp4',ext:'m4a'};
+ const body=off.map((o,i)=>u.subarray(o,o+size[i])),n=size.reduce((a,b)=>a+b,0);if(m.kind==='aac')return{buf:cat(body).buffer,type:'audio/aac',ext:'aac'};
+ if(m.kind==='wav'){const h=new Uint8Array(20),v=new DataView(h.buffer);h.set([82,73,70,70]);v.setUint32(4,20+m.f.z+n,true);h.set([87,65,86,69,102,109,116,32],8);v.setUint32(16,m.f.z,true);const d=new Uint8Array(8);d.set([100,97,116,97]);new DataView(d.buffer).setUint32(4,n,true);return{buf:cat([h,u.subarray(m.f.s,m.f.s+m.f.z),d,...body]).buffer,type:'audio/wav',ext:'wav'}}
+ // MP3は先頭に「全体の長さ」を書いた枠を付ける（付けないと、長さが正しく出ないことがある）
+ const hd=u.slice(off[0],off[0]+4);hd[1]|=1;let q=null;for(let b=1;b<15;b++){hd[2]=hd[2]&12|b<<4;q=mh(hd,0);if(q&&q.z>=200)break}const x=new Uint8Array(q.z),v=new DataView(x.buffer),s=4+(q.one?q.mono?17:32:q.mono?9:17);x.set(hd);x.set([88,105,110,103],s);v.setUint32(s+4,7);v.setUint32(s+8,size.length);v.setUint32(s+12,n+q.z);let acc=q.z,i=0;for(let k=0;k<100;k++){const to=Math.floor(size.length*k/100);while(i<to)acc+=size[i++];x[s+16+k]=Math.min(255,Math.floor(acc/(n+q.z)*256))}
+ return{buf:cat([x,...body]).buffer,type:'audio/mpeg',ext:'mp3'}}
+
+return{read,canEncode,findEnd,findAll,trim,m4a:(buf,m)=>m4a(new Uint8Array(buf),m),encode};
 })();
