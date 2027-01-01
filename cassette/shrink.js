@@ -73,10 +73,16 @@ const cat32=(a,b)=>{const o=new Float32Array(a.length+b.length);o.set(a);o.set(b
 
 /* ---- 話し声をさがす ---- */
 const FR=512/16000;
-async function hear(u,m,a,b,w){ // a〜b秒の「話し声らしさ」を 0.032秒ごとに返す
- const fd=m.fd||m.sec/m.off.length,N=m.off.length,i=Math.max(0,Math.floor((a-1.6)/fd)),j=Math.min(N,Math.ceil((b+.3)/fd)),part=piece(u,m,i,j),Ctx=self.OfflineAudioContext||self.webkitOfflineAudioContext;let R=16000,ctx;try{ctx=new Ctx(1,1,R)}catch{R=48000;ctx=new Ctx(1,1,R)}
- const d=await new Promise((ok,ng)=>{const q=ctx.decodeAudioData(part,ok,ng);q&&q.then&&q.then(ok,ng)}),k=R/16000,n=Math.floor(d.length/k),x=new Float32Array(n),C=d.numberOfChannels;for(let c=0;c<C;c++){const y=d.getChannelData(c);for(let q=0;q<n;q++){let v=0;for(let z=0;z<k;z++)v+=y[q*k+z];x[q]+=v/k/C}}
- const r=await new Promise((ok,ng)=>{w.onmessage=e=>e.data.error?ng(Error(e.data.error)):ok(e.data.u);w.onerror=()=>ng(Error('worker'));w.postMessage(x,[x.buffer])}),s=Math.round((a-i*fd)/FR),want=Math.round((b-a)/FR),o=new Float32Array(want);o.set(r.subarray(s,Math.min(r.length,s+want)));return o}
+async function pcm16(u,m,a,b){ // a〜b秒（aは負でもよい）の音を16kHz・モノラルで返す
+ const fd=m.fd||m.sec/m.off.length,N=m.off.length,i=Math.max(0,Math.floor((a-1.6)/fd)),j=Math.min(N,Math.ceil((b+.3)/fd)),o=new Float32Array(Math.round((b-a)*16000));if(j-i<3)return o;const part=piece(u,m,i,j),Ctx=self.OfflineAudioContext||self.webkitOfflineAudioContext;let R=16000,ctx;try{ctx=new Ctx(1,1,R)}catch{R=48000;ctx=new Ctx(1,1,R)}
+ const d=await new Promise((ok,ng)=>{const q=ctx.decodeAudioData(part,ok,ng);q&&q.then&&q.then(ok,ng)}),k=R/16000,C=d.numberOfChannels,s=Math.round((a-i*fd)*16000),L=Math.floor(d.length/k);for(let c=0;c<C;c++){const y=d.getChannelData(c);for(let q=Math.max(0,-s),e=Math.min(o.length,L-s);q<e;q++){let v=0;for(let z=0;z<k;z++)v+=y[(q+s)*k+z];o[q]+=v/k/C}}return o}
+const call=(w,msg,t)=>new Promise((ok,ng)=>{w.onmessage=e=>e.data.error?ng(Error(e.data.error)):ok(e.data.u);w.onerror=()=>ng(Error('worker'));w.postMessage(msg,t||[])});
+async function hear(u,m,a,b,w){ // a〜b秒の「話し声らしさ」を 0.032秒ごとに返す（1.28秒前から聞かせて耳を慣らす）
+ const x=await pcm16(u,m,a-40*FR,b),r=await call(w,x,[x.buffer]);return r.slice(40,40+Math.round((b-a)/FR))}
+// 音の指紋を作る／同じ音が続く区間をさがす
+async function finger(buf,m,step,stopped,from=0,to=m.sec){const u=new Uint8Array(buf),w=new Worker('finger-worker.js'),out=[],n=Math.floor((to-from)/FR),S=1500;try{for(let i=0;i<n;i+=S){if(stopped())throw Error('stop');const k=Math.min(S,n-i),a=from+i*FR,x=await pcm16(u,m,a-4*FR,a+k*FR+.256);out.push(await call(w,{type:'fp',pcm:x,n:k},[x.buffer]));step(Math.min(1,(i+k)/n))}}finally{w.terminate()}
+ const o=new Uint32Array(n);let p=0;for(const x of out){o.set(x,p);p+=x.length}return o}
+async function same(fps,nt,min){const w=new Worker('finger-worker.js');try{return await call(w,{type:'match',fps,nt,min})}finally{w.terminate()}}
 // 前後5秒に1.5秒以上の声がある所だけを「話している」とみなす（BGMの中の一瞬のまちがいを除く）
 function talk(p){const n=p.length,c=new Float32Array(n+1),W=Math.round(5/FR);for(let i=0;i<n;i++)c[i+1]=c[i]+(p[i]>.5?FR:0);const o=[];for(let i=0;i<n;i++)if(p[i]>.5&&c[Math.min(n,i+W)]-c[Math.max(0,i-W)]>=1.5)o.push(i);return o}
 async function findEnd(buf,m,step,stopped){const u=new Uint8Array(buf),w=new Worker('vad-worker.js'),E=m.sec,S=30;let P=new Float32Array(0),b=E;try{
@@ -95,5 +101,5 @@ function trim(buf,m,cuts){const u=new Uint8Array(buf),N=m.off.length,keep=[];let
  const hd=u.slice(off[0],off[0]+4);hd[1]|=1;let q=null;for(let b=1;b<15;b++){hd[2]=hd[2]&12|b<<4;q=mh(hd,0);if(q&&q.z>=200)break}const x=new Uint8Array(q.z),v=new DataView(x.buffer),s=4+(q.one?q.mono?17:32:q.mono?9:17);x.set(hd);x.set([88,105,110,103],s);v.setUint32(s+4,7);v.setUint32(s+8,size.length);v.setUint32(s+12,n+q.z);let acc=q.z,i=0;for(let k=0;k<100;k++){const to=Math.floor(size.length*k/100);while(i<to)acc+=size[i++];x[s+16+k]=Math.min(255,Math.floor(acc/(n+q.z)*256))}
  return{buf:cat([x,...body]).buffer,type:'audio/mpeg',ext:'mp3'}}
 
-return{read,canEncode,findEnd,findAll,trim,m4a:(buf,m)=>m4a(new Uint8Array(buf),m),encode};
+return{read,canEncode,finger,same,findEnd,findAll,trim,m4a:(buf,m)=>m4a(new Uint8Array(buf),m),encode};
 })();
