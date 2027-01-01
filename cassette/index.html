@@ -143,7 +143,7 @@ dialog>div{padding:18px 16px 24px}dialog h2{font-size:18px;line-height:1.4;margi
 dialog .o{display:flex;align-items:center;width:100%;min-height:50px;text-align:left;border-top:1px solid var(--line);gap:12px;overflow-wrap:anywhere}
 dialog .o.sel{color:var(--red);font-weight:700}dialog .o.sel::after{content:"✓";margin-left:auto}dialog .del{color:var(--red)}
 dialog label.o{padding:8px 0;cursor:pointer}dialog label input{width:24px;height:24px;accent-color:var(--btn);flex:none}
-dialog input[type=text]{width:100%}.fb{display:flex;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:8px 0}.fb button{flex:1;border-radius:24px;min-height:48px;font-weight:700;border:2px solid var(--line)}.fb .go{background:var(--btn);border-color:var(--btn);color:#fff}
+dialog input[type=text],dialog select{width:100%}dialog select{height:44px;border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:0 8px;font-size:16px}.fl{display:block;font-size:14px;color:var(--sub);margin-top:10px}.fl input,.fl select{display:block;margin-top:4px;color:var(--ink)}.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.al{font-weight:700;margin:16px 0 8px}#ap span{flex:1}#ap b{display:block;line-height:1.4}#ap small{display:block;color:var(--sub);font-size:13px;line-height:1.4}#ap em{font-style:normal;color:var(--red);font-weight:700}.fb{display:flex;gap:10px;margin-top:14px;position:sticky;bottom:0;background:var(--bg);padding:8px 0}.fb button{flex:1;border-radius:24px;min-height:48px;font-weight:700;border:2px solid var(--line)}.fb .go{background:var(--btn);border-color:var(--btn);color:#fff}
 @media(min-width:900px){#lib{padding:28px 32px 60px}dialog{margin:auto;border-radius:20px}#toast{bottom:20px}}
 </style>
 <section id="lib" aria-label="曲の一覧"><div class="in">
@@ -159,7 +159,7 @@ dialog input[type=text]{width:100%}.fb{display:flex;gap:10px;margin-top:14px;pos
   <li><div><b>「曲を追加」を押す</b><p>「ファイルを選択」を選びます。まとめて何曲でも選べます。</p></div></li>
   <li><div><b>一覧の曲を押して再生</b><p>曲はこの端末の中だけに保存され、外には送られません。</p></div></li></ol>
   <button class="try" data-a="demo">ためしの曲を鳴らす</button></div>
- <p class="note">MP3・M4A・AAC・WAV・MP4などに対応。元のファイルは消さずに残しておいてください。ブラウザの履歴やデータを消すと、ここに入れた曲も消えます。<br>バージョン4</p>
+ <p class="note">MP3・M4A・AAC・WAV・MP4などに対応。元のファイルは消さずに残しておいてください。ブラウザの履歴やデータを消すと、ここに入れた曲も消えます。<br>バージョン5</p>
 </div></section>
 </main>
 <div id="mini" hidden><i></i><button id="mt" data-a="up" aria-label="再生画面へもどる"></button><button class="ib" id="mp" data-a="pp" aria-label="再生"><svg class="i"><use href="#play"/></svg></button><button class="ib" data-a="next" aria-label="次の曲"><svg class="i"><use href="#next"/></svg></button></div>
@@ -286,7 +286,7 @@ function visible(){const l=lists.find(l=>l.id===S.view);let v=l?l.ids.map(i=>T.g
 const sub=t=>`${t.dur>0?fmt(t.dur):'--:--'}　${t.plays||0}回再生${t.artist?'　'+esc(t.artist):''}`;
 function rows(){const v=visible(),l=lists.find(l=>l.id===S.view);$('sort').hidden=!!l;
  $('count').textContent=`${v.length}曲・${fmt(v.reduce((s,t)=>s+Math.max(0,t.dur),0))}・${mb(v.reduce((s,t)=>s+t.size,0))}`;
- $('lact').innerHTML=l?'<button data-a="pick">曲を入れる</button> <button data-a="lmenu">フォルダの設定</button>':'';
+ $('lact').innerHTML=l?'<button data-a="pick">曲を入れる</button> <button data-a="lmenu">フォルダの設定</button>':v.length?'<button data-a="align">名前をそろえる</button>':'';
  $('rows').innerHTML=v.map(t=>`<li data-id="${esc(t.id)}" class="${t.id===S.cur?'cur':''}"><button class="row" data-a="play"><i class="mt" style="background:${esc(t.col)}"><i></i></i><span><b>${esc(t.title)}</b><small>${sub(t)}</small></span></button><button class="ib fav" data-a="fav" aria-pressed="${!!t.fav}" aria-label="${esc(t.title)}をお気に入りにする"><svg class="i"><use href="#heart"/></svg></button><button class="ib" data-a="menu" aria-label="${esc(t.title)}のメニュー"><svg class="i"><use href="#more"/></svg></button></li>`).join('')||`<li class="none">${$('q').value?'見つかりませんでした':l?'「曲を入れる」で、このフォルダに曲を入れます':S.view==='fav'?'ハートを押した曲がここに並びます':S.view==='unp'?'まだ聴いていない曲はありません':'曲がありません'}</li>`}
 function draw(){if(!['all','fav','unp'].includes(S.view)&&!lists.some(l=>l.id===S.view))S.view='all';$('full').hidden=!T.size;$('how').hidden=T.size>0;$('sort').value=S.sort;
  $('tabs').innerHTML=[['all','すべて'],['fav','お気に入り'],['unp','未再生'],...lists.map(l=>[l.id,l.name])].map(([i,n])=>`<button data-a="tab" data-v="${esc(i)}" aria-pressed="${i===S.view}">${esc(n)}</button>`).join('')+'<button data-a="newlist">＋ フォルダを作る</button>';rows();show()}
@@ -314,11 +314,31 @@ function remove(id){const t=T.get(id);if(S.cur===id){au.pause();const n=step(1,t
  S.order=S.order.filter(x=>x!==id);T.delete(id);draw();ready();
  toast('削除しました',()=>{T.set(id,t);draw()});commit=()=>{Promise.resolve(wipe(id)).catch(()=>{});lists.forEach(l=>l.ids=l.ids.filter(x=>x!==id));saveLists();save()}}
 
+/* ---- 名前をそろえる：曲名から日付を読み取り、「番組名 日付」の同じ形にする ---- */
+const half=s=>s.replace(/[０-９．／－＿]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0));
+const DP=[[/(^|\D)((?:19|20)\d\d)\s*[年.\-\/_ ]\s*(\d{1,2})\s*[月.\-\/_ ]\s*(\d{1,2})日?(?!\d)/,1],[/(^|\D)((?:19|20)\d\d)(\d\d)(\d\d)(?!\d)/,1],[/(^|\D)(\d\d)[年.\-\/_](\d{1,2})[月.\-\/_](\d{1,2})日?(?!\d)/,1],[/(^|\D)(\d\d)(\d\d)(\d\d)(?!\d)/,1],[/(^|\D)()(\d{1,2})月\s*(\d{1,2})日/,0],[/(^|\D)()(\d{1,2})[.\/](\d{1,2})(?![\d.\/])/,0]];
+const tidy=s=>s.replace(/[(（\[［【「『]\s*[)）\]］】」』]/g,' ').replace(/[\s　]+/g,' ').replace(/^[\s_\-–—・|｜\/.,、]+|[\s_\-–—・|｜\/.,、]+$/g,'');
+function findDate(s){const h=half(s);for(const[re,yr]of DP){const m=re.exec(h);if(!m)continue;let y=yr?+m[2]:null,mo=+m[3],d=+m[4];if(yr&&y<100)y+=2000;if(mo<1||mo>12||d<1||d>new Date(y||2024,mo,0).getDate())continue;
+  const a=m.index+m[1].length,z=m.index+m[0].length;return{y,mo,d,base:tidy(s.slice(0,a)+' '+s.slice(z).replace(/^(\s*[(（][日月火水木金土](曜日?)?(・?祝)?[)）])/,' '))}}return null}
+const two=n=>String(n).padStart(2,'0'),DF={dot:x=>`${x.y}.${two(x.mo)}.${two(x.d)}`,kan:x=>`${x.y}年${x.mo}月${x.d}日`,hy:x=>`${x.y}-${two(x.mo)}-${two(x.d)}`,sl:x=>`${x.y}/${two(x.mo)}/${two(x.d)}`};
+const most=a=>{const c=new Map;a.forEach(x=>c.set(x,(c.get(x)||0)+1));return[...c].sort((p,q)=>q[1]-p[1])[0]?.[0]};
+const like=(a,b)=>{const g=s=>{s=s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}ー]/gu,'');const r=new Set;for(let i=0;i<s.length-1;i++)r.add(s.slice(i,i+2));return r},A=g(a),B=g(b);if(!A.size||!B.size)return false;let n=0;A.forEach(x=>B.has(x)&&n++);return n/Math.min(A.size,B.size)>=.5};
+function align(){const L=visible().map(t=>{const own=findDate(t.title),x=own||findDate(t.file.replace(/\.[a-z0-9]+$/i,''));return{t,x:x&&{...x}}});const yr=most(L.filter(i=>i.x?.y).map(i=>i.x.y));
+ for(const i of L)if(i.x&&!i.x.y){if(yr){i.x.y=yr;i.guess=true}else i.x=null}
+ const ok=L.filter(i=>i.x);if(!ok.length)return toast('日付の入った曲名が見つかりませんでした');const name=most(ok.map(i=>i.x.base).filter(Boolean))||'';for(const i of L)i.on=!!i.x&&(!i.x.base||like(i.x.base,name));
+ const c=S.fmt||'dot',od=S.ord||'t';
+ ask(`<h2 tabindex="-1" autofocus style="outline:0">名前をそろえる</h2><label class="fl">番組名・タイトル<input type="text" id="an" maxlength="100" value="${esc(name)}"></label><div class="two"><label class="fl">日付の形<select id="af">${Object.keys(DF).map(k=>`<option value="${k}" ${k===c?'selected':''}>${DF[k]({y:2026,mo:1,d:12})}</option>`).join('')}</select></label><label class="fl">ならび<select id="ao"><option value="t">名前 → 日付</option><option value="d" ${od==='d'?'selected':''}>日付 → 名前</option></select></label></div><p class="al" id="ac"></p><div id="ap"></div><div class="fb"><button data-k="x">やめる</button><button class="go" data-k="ok" id="ag">そろえる</button></div>`,
+ {ok(){const ch=L.filter(i=>i.on&&i.nw&&i.nw!==i.t.title);if(!$('an').value.trim()){$('an').focus();return false}if(!ch.length)return;S.fmt=$('af').value;S.ord=$('ao').value;const old=ch.map(i=>[i.t,i.t.title]),w=()=>Promise.all(old.map(([t])=>put('tracks',t.id,t))).catch(()=>toast('保存できませんでした'));ch.forEach(i=>i.t.title=i.nw);w();save();draw();toast(`${ch.length}曲の名前をそろえました`,()=>{old.forEach(([t,n])=>t.title=n);w();draw()})}});
+ const show2=()=>{const n=$('an').value.trim(),f=DF[$('af').value],d=$('ao').value==='d',cnt=new Map;for(const i of L){i.nw=i.x?(d?[f(i.x),n]:[n,f(i.x)]).filter(Boolean).join(' '):'';const r=i.on?i.nw:i.t.title;cnt.set(r,(cnt.get(r)||0)+1)}
+  const k=L.filter(i=>i.on&&i.nw!==i.t.title).length;$('ac').textContent=k?`${k}曲の名前を変えます`:'選んだ曲は、もうそろっています';$('ag').disabled=!n||!k;
+  $('ap').innerHTML=L.map((i,j)=>{const r=i.on?i.nw:i.t.title;return`<label class="o"><input type="checkbox" data-j="${j}" ${i.on?'checked':''} ${i.x?'':'disabled'}><span><b>${esc(r)}</b><small>${!i.x?'日付が見つからないので、変えません':!i.on?'変えません':r===i.t.title?'もとから同じ形です':'前：'+esc(i.t.title)}${i.on&&i.guess?'<br>年は書かれていないので、ほかの曲に合わせました':''}${i.on&&cnt.get(r)>1?'<br><em>同じ名前の曲があります</em>':''}</small></span></label>`}).join('')};
+ $('an').oninput=$('af').onchange=$('ao').onchange=show2;$('ap').onchange=e=>{L[e.target.dataset.j].on=e.target.checked;const y=sheet.scrollTop;show2();sheet.scrollTop=y};show2()}
+
 /* ---- ボタン ---- */
 const act={add(){$('file').click()},demo(){unlock();demo()},pp:toggle,next(){next(false)},prev,back(){seek(au.currentTime-10)},fwd(){seek(au.currentTime+10)},up(){$('deck').scrollIntoView({behavior:'smooth'})},
  nfav(){fav(S.cur)},fav(e,id){fav(id)},play(e,id){if(id===S.cur&&url)return toggle();playFrom(id,visible().map(t=>t.id))},menu(e,id){menu(id)},
- tab(b){S.view=b.dataset.v;save();draw();document.querySelector('#tabs [aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})},newlist(){newList()},pick(){pick(lists.find(l=>l.id===S.view))},
- lmenu(){const l=lists.find(l=>l.id===S.view);ask(`<h2>${esc(l.name)}</h2><button class="o" data-k="nm">フォルダの名前を変える</button><button class="o del" data-k="de">フォルダを削除する（曲は残ります）</button>`,{nm(){askName('フォルダの名前',l.name,n=>{l.name=n;saveLists();draw()});return false},de(){const i=lists.indexOf(l);lists.splice(i,1);S.view='all';saveLists();draw();toast('フォルダを削除しました',()=>{lists.splice(i,0,l);S.view=l.id;saveLists();draw()})}})},
+ tab(b){S.view=b.dataset.v;save();draw();document.querySelector('#tabs [aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})},newlist(){newList()},align,pick(){pick(lists.find(l=>l.id===S.view))},
+ lmenu(){const l=lists.find(l=>l.id===S.view);ask(`<h2>${esc(l.name)}</h2><button class="o" data-k="al">中の曲の名前をそろえる</button><button class="o" data-k="nm">フォルダの名前を変える</button><button class="o del" data-k="de">フォルダを削除する（曲は残ります）</button>`,{al(){align();return false},nm(){askName('フォルダの名前',l.name,n=>{l.name=n;saveLists();draw()});return false},de(){const i=lists.indexOf(l);lists.splice(i,1);S.view='all';saveLists();draw();toast('フォルダを削除しました',()=>{lists.splice(i,0,l);S.view=l.id;saveLists();draw()})}})},
  shuffle(){S.shuffle=!S.shuffle;S.order=S.shuffle?shuffleOrder(S.base.filter(i=>T.has(i)),S.cur):S.base.filter(i=>T.has(i));chips();ready();save();toast(S.shuffle?'シャッフルします':'順番どおりに再生します')},
  repeat(){S.repeat={all:'one',one:'off',off:'all'}[S.repeat];chips();ready();save();toast({all:'全曲をくり返します',one:'この1曲をくり返します',off:'最後の曲で止まります'}[S.repeat])},
  rate(){ask(`<h2>再生の速さ</h2>${opts([[.5,'0.5倍'],[.75,'0.75倍'],[.9,'0.9倍'],[1,'1倍（ふつう）'],[1.1,'1.1倍'],[1.25,'1.25倍'],[1.5,'1.5倍'],[2,'2倍']],S.rate)}`,{set(v){S.rate=+v;au.defaultPlaybackRate=au.playbackRate=S.rate;chips();save()}})},
