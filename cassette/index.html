@@ -159,7 +159,7 @@ dialog input[type=text],dialog select{width:100%}dialog select{height:44px;borde
   <li><div><b>「曲を追加」を押す</b><p>「ファイルを選択」を選びます。まとめて何曲でも選べます。</p></div></li>
   <li><div><b>一覧の曲を押して再生</b><p>曲はこの端末の中だけに保存され、外には送られません。</p></div></li></ol>
   <button class="try" data-a="demo">ためしの曲を鳴らす</button></div>
- <p class="note">MP3・M4A・AAC・WAV・MP4などに対応。元のファイルは消さずに残しておいてください。ブラウザの履歴やデータを消すと、ここに入れた曲も消えます。<br>バージョン16</p>
+ <p class="note">MP3・M4A・AAC・WAV・MP4などに対応。元のファイルは消さずに残しておいてください。ブラウザの履歴やデータを消すと、ここに入れた曲も消えます。<br>バージョン17</p>
 </div></section>
 </main>
 <div id="mini" hidden><i></i><button id="mt" data-a="up" aria-label="再生画面へもどる"></button><button class="ib" id="mp" data-a="pp" aria-label="再生"><svg class="i"><use href="#play"/></svg></button><button class="ib" data-a="next" aria-label="次の曲"><svg class="i"><use href="#next"/></svg></button></div>
@@ -181,8 +181,12 @@ const TYPES={mp3:'audio/mpeg',m4a:'audio/mp4',m4b:'audio/mp4',aac:'audio/aac',wa
 
 /* ---- 端末内の保存（IndexedDB。使えないときはメモリ） ---- */
 let db=null;const mem={tracks:new Map,audio:new Map,art:new Map,kv:new Map};
-const open=()=>new Promise(r=>{try{const q=indexedDB.open('cassette-player',1);q.onupgradeneeded=()=>{for(const s in mem)q.result.createObjectStore(s)};q.onsuccess=()=>{db=q.result;db.onversionchange=()=>db.close();r()};q.onerror=q.onblocked=()=>r();setTimeout(r,4000)}catch{r()}});
-const tx=(stores,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(stores,mode),q=f(t);t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>ng(t.error||Error('保存できません'))});
+let gaveUp=false; // 起動のときに開けなかった（あとから開けたら、画面を開き直す）
+const open=()=>new Promise(r=>{try{const q=indexedDB.open('cassette-player',1);q.onupgradeneeded=()=>{for(const s in mem)q.result.createObjectStore(s)};q.onsuccess=()=>{if(gaveUp)return location.reload();const d=q.result;db=d;d.onversionchange=()=>d.close();r()};q.onerror=q.onblocked=()=>r();setTimeout(r,8000)}catch{r()}});
+// iPhoneでは、しばらく裏に回したあとなどに保存場所とのつながりが切れることがある。切れていたら、つなぎ直して1回だけやり直す
+let link=null;const relink=()=>link||=(async()=>{const old=db;try{old.close()}catch{}for(let i=0;i<3&&db===old;i++){await open();if(db===old)await new Promise(r=>setTimeout(r,400))}link=null})();
+const tx=async(...a)=>{if(link)await link;const d=db;try{return await tx1(...a)}catch(e){if(/quota/i.test(e&&e.name))throw e;if(db===d)await relink();return tx1(...a)}};
+const tx1=(stores,mode,f)=>new Promise((ok,ng)=>{const t=db.transaction(stores,mode),q=f(t);t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>ng(t.error||Error('保存できません'))});
 const get=(s,k)=>db?tx(s,'readonly',t=>t.objectStore(s).get(k)):Promise.resolve(mem[s].get(k));
 const put=(s,k,v)=>db?tx(s,'readwrite',t=>{t.objectStore(s).put(v,k)}):Promise.resolve(mem[s].set(k,v));
 const all=s=>db?tx(s,'readonly',t=>t.objectStore(s).getAll()):Promise.resolve([...mem[s].values()]);
@@ -244,25 +248,28 @@ async function demo(){let m=[...T.values()].find(t=>t.file==='demo');if(!m){cons
 const src=async id=>{const a=await get('audio',id);if(!a)throw Error('曲のデータが見つかりません');return URL.createObjectURL(new Blob([a.buf],{type:a.type}))};
 const unlock=()=>{if(unlocked)return;unlocked=true;if(!url||au.src!==url){au.src=SIL;au.play().catch(()=>{})}};
 const shuffleOrder=(ids,first)=>{const r=ids.filter(x=>x!==first);for(let i=r.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[r[i],r[j]]=[r[j],r[i]]}return first?[first,...r]:r};
-const step=(d,wrap)=>{const o=S.order;if(!o.length)return null;const i=o.indexOf(S.cur)+d;return i>=0&&i<o.length?o[i]:wrap?o[(i+o.length)%o.length]:null};
+let going=null; // 読みこみ中の曲
+const step=(d,wrap,from=S.cur)=>{const o=S.order;if(!o.length)return null;const i=o.indexOf(from)+d;return i>=0&&i<o.length?o[i]:wrap?o[(i+o.length)%o.length]:null};
 function playFrom(id,base){S.base=[...base];S.order=S.shuffle?shuffleOrder(base,id):[...base];const p=resume(T.get(id));load(id,true).then(()=>{if(p&&S.cur===id)toast(`続きから再生（${fmt(p)}）`,()=>{pend=0;au.currentTime=0;start()},false,'最初から')})}
 function start(){au.play().catch(e=>{if(e.name==='NotAllowedError')toast('もう一度、再生ボタンを押してください')})}
 function setSrc(u,id,go,pos){if(S.cur!==id)keep();pend=pos||0;tries=0;const old=url;url=u;S.cur=id;S.pos=pos||0;heard=0;last=pos||0;counted=false;lp=pos||0;fin=null;au.src=u;au.defaultPlaybackRate=au.playbackRate=S.rate;au.preservesPitch=true;
  aim=null;if(go)start();if(old&&old!==u)URL.revokeObjectURL(old);show();ready();save()}
-async function load(id,go,pos){const n=++want;if(!T.has(id))return;pos??=resume(T.get(id));if(pre&&pre.id===id){const u=pre.u;pre=null;return setSrc(u,id,go,pos)}
- if(go)unlock();try{const u=await src(id);if(n!==want)return URL.revokeObjectURL(u);setSrc(u,id,go,pos)}catch(e){if(n===want)toast(e.message||'読みこめませんでした')}}
+let goGo=false;
+async function load(id,go,pos){const n=++want;going=null;if(!T.has(id)){goGo=false;return}pos??=resume(T.get(id));if(pre&&pre.id===id){const u=pre.u;pre=null;goGo=false;return setSrc(u,id,go,pos)}
+ going=id;goGo=!!go;const wait=setTimeout(()=>{if(n===want&&S.cur!==id)$('artist').textContent=`「${cut(T.get(id)?.title||'',16)}」を読みこんでいます…`},350);if(go)unlock();
+ try{const u=await src(id);if(n!==want)return URL.revokeObjectURL(u);going=null;goGo=false;setSrc(u,id,go,pos)}catch(e){if(n===want){going=null;goGo=false;show();toast('この回を読みこめませんでした。もう一度押してください')}}finally{clearTimeout(wait)}}
 /* 画面を消していても次の曲へ進めるように、次の曲を先に用意しておく */
 const late=id=>{const t=T.get(S.cur);return t&&T.get(id)?.size>3e7&&endOf(t)-(pend||(real()&&au.readyState?au.currentTime:S.pos||0))>150};let rdAt=0;
 async function ready(){const id=step(1,S.repeat==='all');if(pre&&pre.id===id)return;if(pre){URL.revokeObjectURL(pre.u);pre=null}if(!id||id===S.cur||late(id))return;try{const u=await src(id);if(step(1,S.repeat==='all')===id&&!pre&&id!==S.cur)pre={id,u};else URL.revokeObjectURL(u)}catch{}}
-function next(auto){const id=step(1,!auto||S.repeat==='all');if(!id)return;if(id===S.cur){au.currentTime=0;return start()}load(id,auto||!au.paused)}
-function prev(){pend=0;clearTimeout(aimT);aim=null;if(au.currentTime>3||S.order.length<2){au.currentTime=0;return}load(step(-1,true),!au.paused)}
+function next(auto){const id=step(1,!auto||S.repeat==='all',auto?S.cur:going??S.cur);if(!id)return;if(id===S.cur&&!going){au.currentTime=0;return start()}load(id,auto||goGo||!au.paused)}
+function prev(){pend=0;clearTimeout(aimT);aim=null;if(!going&&(au.currentTime>3||S.order.length<2)){au.currentTime=0;return}load(step(-1,true,going??S.cur),goGo||!au.paused)}
 // 今の曲はそのままで、続けて流す順番を決め直す
 const line=ids=>{if(!ids.includes(S.cur))return;S.base=[...ids];S.order=S.shuffle?shuffleOrder(ids,S.cur):[...ids];ready();save()};
 function toggle(){if(S.cur&&!S.order.includes(S.cur)){const v=visible().map(t=>t.id);line(v.includes(S.cur)?v:[...T.keys()])}if(!S.cur){const v=visible();if(v.length)playFrom(v[0].id,v.map(t=>t.id));else if(T.size)toast('このフォルダには曲がありません');else $('file').click();return}if(au.paused||au.src!==url)start();else au.pause()}
 /* 早送り：つまみを動かしている間や連打している間は数字だけ変え、最後に1回だけ実際に動かす
    （何度も続けて動かすと、大きいファイルでは音が止まることがあるため） */
 let aim=null,aimT=0,seekAt=0,byUs=0;
-const seek=t=>{clearTimeout(aimT);aim=null;if(!real())return tick();const d=au.duration||T.get(S.cur)?.dur||0;t=Math.max(0,Math.min(d-.05,t));if(!au.readyState)pend=t;else{pend=0;seekAt=Date.now();au.currentTime=t}S.pos=t;tick()};
+const seek=t=>{clearTimeout(aimT);aim=null;if(!real())return tick();const d=au.duration||T.get(S.cur)?.dur||0;t=Math.max(0,Math.min(d-.05,t));if(!au.readyState)pend=t;else{pend=0;seekAt=Date.now();au.currentTime=t}S.pos=t;tick();if(au.paused)setTimeout(save,400)};
 const jump=n=>{if(!S.cur)return;const c=aim??(pend||(au.readyState?au.currentTime:S.pos||0)),t=T.get(S.cur),d=au.duration||t.dur;let x=Math.max(0,Math.min(d-.05,c+n));
  for(const[a,b]of t.skip||[])if(x>=a&&x<b){if(n>0&&c<a)x=b<d-1?b:d-.05;else if(n<0&&c>=b-.5)x=Math.max(0,a-(b-x))} // 飛ばす設定の所には止まらない
  aim=x;clearTimeout(aimT);aimT=setTimeout(()=>seek(aim),220);tick()};
@@ -311,7 +318,9 @@ function chips(){const s=(b,on)=>b.setAttribute('aria-pressed',on);s($('cS'),S.s
 /* 番組ごとに自動で分ける：名前から日付を除いた残りを番組名とみなす。手で決めた番組（t.prog）を優先 */
 const pkey=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')||s,DC=new WeakMap;let PG=new Map,PO=new Map,YR=0;
 const dateOf=t=>{const k=t.title+'\n'+t.file,c=DC.get(t);if(c&&c.k===k)return c.x;const x=findDate(t.title)||findDate(t.file.replace(/\.[a-z0-9]+$/i,''));DC.set(t,{k,x});return x},dnum=t=>{const x=dateOf(t);return x?(x.y||YR)*1e4+x.mo*100+x.d:0};
-function group(){const G=new Map,all=[...T.values()];YR=most(all.map(t=>dateOf(t)?.y).filter(Boolean))||new Date().getFullYear();for(const t of all){const n=t.prog??dateOf(t)?.base;if(!n)continue;const k=pkey(n),g=G.get(k)||{k,names:[],ids:[],man:false};g.names.push(n);g.ids.push(t.id);if(t.prog){g.man=true;g.name=t.prog}G.set(k,g)}
+// 番組の名前を変えたとき、元の名前で入ってくる新しい回も、変えた名前の番組に入れる
+const alias=b=>{const A=S.alias;if(!b||!A)return b;const k=pkey(b);if(A[k])return A[k];const h=Object.keys(A).filter(x=>x.length>=6&&k.startsWith(x)).sort((x,y)=>y.length-x.length)[0];return h?A[h]:b};
+function group(){const G=new Map,all=[...T.values()];YR=most(all.map(t=>dateOf(t)?.y).filter(Boolean))||new Date().getFullYear();for(const t of all){const n=t.prog??alias(dateOf(t)?.base);if(!n)continue;const k=pkey(n),g=G.get(k)||{k,names:[],ids:[],man:false};g.names.push(n);g.ids.push(t.id);if(t.prog){g.man=true;g.name=t.prog}G.set(k,g)}
  // 「番組名 ゲスト名」のように1回だけ長い名前は、同じ書き出しの番組に入れる
  for(const g of[...G.values()])if(g.ids.length===1&&!g.man){const h=[...G.values()].filter(h=>h!==g&&h.k.length>=6&&(h.ids.length>1||h.man)&&g.k.startsWith(h.k)).sort((a,b)=>b.k.length-a.k.length)[0];if(h){h.ids.push(...g.ids);G.delete(g.k)}}
  PG=new Map([...G].filter(([,g])=>g.man||g.ids.length>1).map(([k,g])=>['p:'+k,{name:g.name||most(g.names),ids:g.ids}]));PO=new Map;for(const[k,g]of PG)for(const i of g.ids)PO.set(i,k)}
@@ -341,7 +350,7 @@ const newList=ids=>askName('新しいフォルダの名前','',n=>{const l={id:u
 function pick(l){const v=[...T.values()].sort((a,b)=>a.title.localeCompare(b.title,'ja',{numeric:true}));ask(`<h2>「${esc(l.name)}」に入れる曲</h2><p class="xs hn">□を上下になぞると、続けて選べます</p>${v.map(t=>`<label class="o"><input type="checkbox" value="${esc(t.id)}" ${l.ids.includes(t.id)?'checked':''}>${esc(t.title)}</label>`).join('')}<div class="fb"><button data-k="x">やめる</button><button class="go" data-k="ok">決定</button></div>`,{ok(){const c=new Set([...sheet.querySelectorAll('input:checked')].map(i=>i.value));l.ids=[...l.ids.filter(i=>c.has(i)),...[...c].filter(i=>!l.ids.includes(i))];saveLists();draw()}})}
 function setProg(t){const set=v=>{if(v===undefined)delete t.prog;else t.prog=v;put('tracks',t.id,t).catch(()=>{});draw()},now=PO.get(t.id);
  ask(`<h2>どの番組に入れますか</h2>${opts([...PG].map(([k,g])=>[k,g.name]),now)}<button class="o" data-k="nw">＋ 新しい番組名を付ける</button><button class="o" data-k="no">番組に入れない</button>${t.prog!==undefined?'<button class="o" data-k="au">自動にもどす</button>':''}`,{set(k){const n=PG.get(k).name;set(n);toast(`「${n}」に入れました`)},nw(){askName('番組の名前','',n=>{set(n);toast(`「${n}」に入れました`)});return false},no(){set('')},au(){set(undefined)}})}
-const renProg=()=>{const g=PG.get(S.view);askName('番組の名前',g.name,n=>{for(const i of g.ids){const t=T.get(i);t.prog=n;put('tracks',i,t).catch(()=>{})}S.view='p:'+pkey(n);save();draw()})};
+const renProg=()=>{const g=PG.get(S.view);askName('番組の名前',g.name,n=>{const A={...S.alias},ks=g.ids.map(i=>pkey(dateOf(T.get(i))?.base||'')).filter(Boolean),k0=most(ks);for(const k in A)if(A[k]===g.name)A[k]=n;if(k0&&k0!==pkey(n))A[k0]=n;delete A[pkey(n)];S.alias=A;for(const i of g.ids){const t=T.get(i);t.prog=n;put('tracks',i,t).catch(()=>{})}S.view='p:'+pkey(n);save();draw()})};
 function menu(id){const t=T.get(id),l=lists.find(l=>l.id===S.view),n=l?l.ids.indexOf(id):-1;
  const mv=d=>{const j=n+d;if(j<0||j>=l.ids.length)return;[l.ids[n],l.ids[j]]=[l.ids[j],l.ids[n]];saveLists();rows()};
  ask(`<h2>${esc(t.title)}</h2>${opts([...(resume(t)?[['st','最初から聴く']]:[]),['nx','次に再生する'],['ad','フォルダに入れる'],['ti','曲名を変える'],...(t.names?.length||fbase(t)!==t.title?[['on','前の名前にもどす']]:[]),['ar','歌手名を変える'],['pr','番組を変える'],['ex','ファイルに保存・共有する'],['ed','いらない部分を飛ばす・カット'],['li','軽くする（'+mb(t.size)+'）'],...(l?[['up','ひとつ上へ'],['dn','ひとつ下へ'],['rm','このフォルダから外す']]:[])].filter(x=>!(x[0]==='up'&&n===0)&&!(x[0]==='dn'&&n===l?.ids.length-1)),null,'go')}<button class="o del" data-k="go" data-v="de">この曲を削除する</button>`,{go(k){
@@ -395,7 +404,7 @@ const total=a=>a.reduce((n,[x,y])=>n+y-x,0),span=([a,b],d)=>`${a<.5?'最初':fmt
 async function setSkip(t,r){t.skip=r.length?r:undefined;await put('tracks',t.id,t).catch(()=>{});rows();if(t.id===S.cur){lp=au.currentTime;tick()}ready()}
 async function cutSong(t,r){const a=await get('audio',t.id),m=a&&Shrink.read(a.buf);if(!m)throw Error('read');const o=Shrink.trim(a.buf,m,r),d=await length(new Blob([o.buf],{type:o.type})),want=m.sec-total(r);if(d<0||(d>0&&Math.abs(d-want)>Math.max(2,want*.02)))throw Error('check');
  const back=x=>{let n=x;for(const[p,q]of r)if(x>p)n-=Math.min(x,q)-p;return Math.max(0,n)},v={...t,dur:d||want,size:o.buf.byteLength,osize:t.osize||t.size,ext:o.ext,skip:undefined,pos:t.pos?back(t.pos):undefined};
- const left=(t.skip||[]).filter(([p,q])=>!r.some(([x,y])=>p<y&&q>x)).map(([p,q])=>[back(p),back(q)]);if(left.length)v.skip=left;const fp=await get('kv','fp:'+t.id).catch(()=>null);if(fp)await put('kv','fp:'+t.id,fp.filter((_,i)=>!r.some(([x,y])=>i*FS>=x&&i*FS<y))).catch(()=>{});await putSong(v,{buf:o.buf,type:o.type});Object.assign(t,v);if(!left.length)delete t.skip;
+ const left=(t.skip||[]).filter(([p,q])=>!r.some(([x,y])=>p<y&&q>x)).map(([p,q])=>[back(p),back(q)]);if(left.length)v.skip=left;await putSong(v,{buf:o.buf,type:o.type});const fp=await get('kv','fp:'+t.id).catch(()=>null);if(fp)await put('kv','fp:'+t.id,fp.filter((_,i)=>!r.some(([x,y])=>i*FS>=x&&i*FS<y))).catch(()=>{});Object.assign(t,v);if(!left.length)delete t.skip;
  if(pre&&pre.id===t.id){URL.revokeObjectURL(pre.u);pre=null}if(S.cur===t.id)await load(t.id,false,back(au.currentTime||S.pos||0));else ready()}
 async function cutAll(L){busy=true;let ok=0,ng=0,sec=0,by=0;const w=()=>toast(`カットしています… ${ok+ng+1} / ${L.length}`,null,true);sheet.close();for(const{t,r}of L){w();await new Promise(q=>setTimeout(q,30));const z=t.size;try{await learn(t,r);await cutSong(t,r);ok++;sec+=total(r);by+=z-t.size}catch{ng++}}busy=false;draw();toast(ok?`${ok}曲から合計${fmt(sec)}をカットしました（${mb(Math.max(0,by))}減）${ng?`。${ng}曲はできませんでした`:''}`:'カットできませんでした。元のままです')}
 const sure=(L,back)=>{pvOff();ask(`<h2 tabindex="-1" autofocus style="outline:0">カットしますか？</h2><p class="xn">${L.length}曲から、合計${fmt(L.reduce((n,i)=>n+total(i.r),0))}を切り取ります</p><p class="xs">切り取った部分は元にもどせません。元のファイルが残っているか確かめてください。動画のファイルは音だけになります。</p><div class="fb"><button data-k="bk">もどる</button><button class="go" data-k="ok">カットする</button></div>`,{bk(){back();return false},ok(){cutAll(L);return false}})};
@@ -529,7 +538,7 @@ addEventListener('keydown',e=>{if(sheet.open||/INPUT|SELECT|BUTTON/.test(e.targe
 addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save();else{icons();tick()}});
 if('mediaSession'in navigator)for(const[k,f]of[['play',start],['pause',()=>au.pause()],['previoustrack',prev],['nexttrack',()=>next(false)],['seekto',d=>seek(d.seekTime)]])try{navigator.mediaSession.setActionHandler(k,f)}catch{}
 $('hub').innerHTML=[120,280].map(x=>`<circle cx="${x}" cy="122" r="26" fill="#fffaf0"/><g class="reel"><circle cx="${x}" cy="122" r="19" fill="#26211c"/>${[0,60,120,180,240,300].map(a=>`<rect x="${x-3}" y="103" width="6" height="9" fill="#fffaf0" transform="rotate(${a} ${x} 122)"/>`).join('')}</g>`).join('');
-(async()=>{await open();try{for(const t of await all('tracks'))T.set(t.id,t);lists=await get('kv','lists')||[];S={...S,...await get('kv','state')}}catch{db=null}$('warn').hidden=!!db;
+(async()=>{await open();try{for(const t of await all('tracks'))T.set(t.id,t);lists=await get('kv','lists')||[];S={...S,...await get('kv','state')}}catch{db=null}gaveUp=!db;$('warn').hidden=!!db;
  S.order=S.order.filter(i=>T.has(i));S.base=S.base.filter(i=>T.has(i));const c=T.has(S.cur)?S.cur:null,p=S.pos;S.cur=c;if(c&&p>10&&!T.get(c).pos&&T.get(c).dur>=300)T.get(c).pos=p;draw();if(c)load(c,false,p)})();
 // 新しい版が出たら自動で切りかえる。曲を流している間は待って、止めたときに切りかえる
 if('serviceWorker'in navigator&&location.protocol!=='file:'){const sw=navigator.serviceWorker;let had=!!sw.controller,fresh=false;

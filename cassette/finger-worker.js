@@ -11,7 +11,7 @@ const PC=Uint8Array.from({length:65536},(_,i)=>{let n=0;while(i){n+=i&1;i>>=1}re
 // fps の先頭 nt 個について、どこかほかの所と同じ音が min 秒以上続く区間を返す
 function match(fps,nt,min){const H=.032,tot=fps.reduce((a,f)=>a+f.length,0),own=new Uint16Array(tot),st=[];let p=0;fps.forEach((f,i)=>{st.push(p);own.fill(i,p,p+f.length);p+=f.length});
  const K=new Float64Array(tot);let m=0;fps.forEach((f,i)=>{for(let j=0;j<f.length;j++)if(f[j])K[m++]=f[j]*2097152+st[i]+j});const Q=K.subarray(0,m).sort(),hit=new Map,NS=fps.length;
- for(let i=0;i<m;){const h=Math.floor(Q[i]/2097152);let j=i+1;while(j<m&&Math.floor(Q[j]/2097152)===h)j++;if(j-i>1&&j-i<=60)for(let x=i;x<j;x++){const gx=Q[x]-h*2097152,a=own[gx];if(a>=nt)continue;for(let y=i;y<j;y++){const gy=Q[y]-h*2097152,b=own[gy];if(x===y||(b<nt&&b<a))continue;const d=(gy-st[b])-(gx-st[a]);if(a===b&&d<940)continue;const k=(a*NS+b)*4194304+d+2097152;hit.set(k,(hit.get(k)||0)+1)}}i=j}
+ for(let i=0;i<m;){const h=Math.floor(Q[i]/2097152);let j=i+1;while(j<m&&Math.floor(Q[j]/2097152)===h)j++;if(j-i>1&&j-i<=130)for(let x=i;x<j;x++){const gx=Q[x]-h*2097152,a=own[gx];if(a>=nt)continue;for(let y=i;y<j;y++){const gy=Q[y]-h*2097152,b=own[gy];if(x===y||(b<nt&&b<a))continue;const d=(gy-st[b])-(gx-st[a]);if(a===b&&d<940)continue;const k=(a*NS+b)*4194304+d+2097152;hit.set(k,(hit.get(k)||0)+1)}}i=j}
  const R=fps.slice(0,nt).map(()=>[]),W=47,lim=.31*32;
  for(const[k,c]of hit){if(c<2&&!((hit.get(k-1)||0)+(hit.get(k+1)||0)))continue;const n0=hit.get(k-1)||0,n1=hit.get(k+1)||0;if(n0>c||n1>=c&&n1>c)continue;if(c+n0+n1<3)continue;
   const pr=Math.floor(k/4194304),d=k-pr*4194304-2097152,a=Math.floor(pr/NS),b=pr%NS,A=fps[a],C=fps[b],s=Math.max(0,-d),e=Math.min(A.length,C.length-d),n=e-s;if(n<min/H)continue;

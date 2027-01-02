@@ -82,7 +82,11 @@ async function hear(u,m,a,b,w){ // a〜b秒の「話し声らしさ」を 0.032�
 // 音の指紋を作る／同じ音が続く区間をさがす
 async function finger(buf,m,step,stopped,from=0,to=m.sec){const u=new Uint8Array(buf),w=new Worker('finger-worker.js'),out=[],n=Math.floor((to-from)/FR),S=1500;try{for(let i=0;i<n;i+=S){if(stopped())throw Error('stop');const k=Math.min(S,n-i),a=from+i*FR,x=await pcm16(u,m,a-4*FR,a+k*FR+.256);out.push(await call(w,{type:'fp',pcm:x,n:k},[x.buffer]));step(Math.min(1,(i+k)/n))}}finally{w.terminate()}
  const o=new Uint32Array(n);let p=0;for(const x of out){o.set(x,p);p+=x.length}return o}
-async function same(fps,nt,min){const w=new Worker('finger-worker.js');try{return await call(w,{type:'match',fps,nt,min})}finally{w.terminate()}}
+// 一度にくらべられる量には限りがあるので、多いときは約9時間分ずつの組に分けて、すべての組み合わせをくらべる
+async function same(fps,nt,min){const LIM=1e6,sum=a=>a.reduce((n,i)=>n+fps[i].length,0),pack=l=>{const r=[];let c=[];for(const i of l){if(c.length&&sum(c)+fps[i].length>LIM){r.push(c);c=[]}c.push(i)}if(c.length)r.push(c);return r},all=fps.map((_,i)=>i),tg=pack(all.slice(0,nt)),ot=pack(all.slice(nt)),R=all.slice(0,nt).map(()=>[]),w=new Worker('finger-worker.js');
+ const run=async(a,b,n)=>{const ids=[...a,...b],r=await call(w,{type:'match',fps:ids.map(i=>fps[i]),nt:n,min});r.forEach((x,k)=>R[ids[k]].push(...x))};
+ try{if(sum(all)<=2*LIM)await run(all.slice(0,nt),all.slice(nt),nt);else for(let i=0;i<tg.length;i++){if(tg.length===1&&!ot.length)await run(tg[0],[],tg[0].length);for(let j=i+1;j<tg.length;j++)await run(tg[i],tg[j],tg[i].length+tg[j].length);for(const o of ot)await run(tg[i],o,tg[i].length)}}finally{w.terminate()}
+ return R.map(r=>{r.sort((x,y)=>x[0]-y[0]);const o=[];for(const[x,y]of r){const l=o[o.length-1];if(l&&x<=l[1]+1)l[1]=Math.max(l[1],y);else o.push([x,y])}return o})}
 // 前後5秒に1.5秒以上の声がある所だけを「話している」とみなす（BGMの中の一瞬のまちがいを除く）
 function talk(p){const n=p.length,c=new Float32Array(n+1),W=Math.round(5/FR);for(let i=0;i<n;i++)c[i+1]=c[i]+(p[i]>.5?FR:0);const o=[];for(let i=0;i<n;i++)if(p[i]>.5&&c[Math.min(n,i+W)]-c[Math.max(0,i-W)]>=1.5)o.push(i);return o}
 async function findEnd(buf,m,step,stopped){const u=new Uint8Array(buf),w=new Worker('vad-worker.js'),E=m.sec,S=30;let P=new Float32Array(0),b=E;try{
