@@ -1,5 +1,5 @@
 // ネットがないときも開けるように、アプリの中身を端末に取っておく
-const C='cassette-app-18',FILES=['./','index.html','shrink.js','lame-worker.js','lame.min.js','vad-worker.js','vad.bin','finger-worker.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const C='cassette-app-19',FILES=['./','index.html','shrink.js','lame-worker.js','lame.min.js','vad-worker.js','vad.bin','finger-worker.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{const k=await caches.keys();await Promise.all(k.filter(n=>n.startsWith('cassette-app-')&&n!==C).map(n=>caches.delete(n)));await self.clients.claim();
   // 版1〜3の画面は自分で切りかわれないので、ここから開き直す
