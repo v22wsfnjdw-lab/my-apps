@@ -225,8 +225,10 @@ async function check(raw){let u;const s=(raw.match(/https?:\/\/[^\s<>"「」]+/)
   // ページのURLから動画を探せるサイト
   let m;
   if(on(h,['archive.org'])&&(m=u.pathname.match(/^\/(details|embed)\/([^/]+)/))){const d=await json('https://archive.org/metadata/'+m[2]),t=d.metadata?.title;
-    const a=(d.files||[]).filter(f=>/\.(mp4|m4v|mov|webm)$/i.test(f.name)).map(f=>({url:`https://archive.org/download/${m[2]}/${f.name.split('/').map(encodeURIComponent).join('/')}`,name:f.name,size:+f.size||0}));
+    const a=(d.files||[]).filter(f=>/\.(mp4|m4v|mov|webm)$/i.test(f.name)).map(f=>({url:`https://archive.org/cors/${m[2]}/${f.name.split('/').map(encodeURIComponent).join('/')}`,name:f.name,size:+f.size||0}));
     return a.length?{list:a,title:[].concat(t||'')[0]}:{er:'このページに、保存できる動画が見つかりませんでした'}}
+  // 動画そのもののURLは、アプリから保存できる窓口のURLに置きかえる
+  if(on(h,['archive.org'])&&/^\/download\/[^/]+\/.+/.test(u.pathname))return{url:'https://archive.org'+u.pathname.replace('/download/','/cors/')};
   if(on(h,['wikimedia.org','wikipedia.org'])&&(m=decodeURIComponent(u.pathname).match(/^\/wiki\/(?:File|ファイル):(.+)$/i))){const d=await json('https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',origin:'*',prop:'videoinfo',viprop:'url|size|mime|derivatives',titles:'File:'+m[1]}));
     const i=Object.values(d.query?.pages||{})[0]?.videoinfo?.[0];if(!i||!/^video|ogg/.test(i.mime||''))return{er:'このページに、保存できる動画が見つかりませんでした'};
     const a=[{url:i.url,name:`元の動画（${i.width}×${i.height}）`,size:i.size||0}];for(const x of i.derivatives||[])if(/^video/.test(x.type||'')&&x.transcodekey)a.push({url:new URL(x.src,'https://commons.wikimedia.org').href,name:`${x.height}p（${/webm/.test(x.type)?'WebM':/mp4/.test(x.type)?'MP4':'その他'}）`,size:0});
@@ -248,7 +250,7 @@ function addBox(val='',er=''){box(`<h2>動画を追加</h2><form id="af" novalid
     try{r=await check($('url').value)}catch{return say('ページを調べられませんでした。通信を確かめて、もう一度試してください')}
     if(!b.isConnected)return;if(r.er)return say(r.er);if(r.url)return begin(r.url);
     if(r.list.length===1)return begin(r.list[0].url,r.title);
-    box(`<h2>どの動画を保存しますか</h2><div class="op">${r.list.slice(0,60).map((x,i)=>`<button data-d="get" data-v="${i}">${esc(x.name)}${x.size?`<small>${mb(x.size)}</small>`:''}</button>`).join('')}</div>${CL}`,{get(i){const x=r.list[i];begin(x.url,/^\d+p|^元の動画/.test(x.name)?r.title:nameOf(x.url))}})}}
+    box(`<h2>どの動画を保存しますか</h2>${r.list.some(x=>/MP4/.test(x.name))&&r.list.some(x=>/WebM/.test(x.name))?'<p class="mt">WebMが再生できないときは、MP4を選んでください。</p>':''}<div class="op">${r.list.slice(0,60).map((x,i)=>`<button data-d="get" data-v="${i}">${esc(x.name)}${x.size?`<small>${mb(x.size)}</small>`:''}</button>`).join('')}</div>${CL}`,{get(i){const x=r.list[i];begin(x.url,/^\d+p|^元の動画/.test(x.name)?r.title:nameOf(x.url))}})}}
 // サイトがアプリからの保存を許していないとき
 async function blocked(v){box(`<h2>調べています</h2><p>少し待ってください。</p>${CL}`);
   const d=await new Promise(r=>{const x=document.createElement('video'),e=n=>{clearTimeout(t);x.removeAttribute('src');x.load();r(n)},t=setTimeout(()=>e(-1),9000);x.preload='metadata';x.muted=true;x.onloadedmetadata=()=>e(isFinite(x.duration)?x.duration:0);x.onerror=()=>e(-1);x.src=v.url});
